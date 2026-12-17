@@ -1,0 +1,30 @@
+# One domain: nginx serves the built frontend and forwards /api to the backend.
+# The frontend then needs no VITE_API_URL and there is no CORS.
+server {
+  listen 443 ssl http2;
+  server_name parwaz.example.com;
+
+  # ssl_certificate     /etc/letsencrypt/live/parwaz.example.com/fullchain.pem;
+  # ssl_certificate_key /etc/letsencrypt/live/parwaz.example.com/privkey.pem;
+
+  root /srv/parwaz/frontend/dist;
+  index index.html;
+
+  location /api/ {
+    proxy_pass http://127.0.0.1:4000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 90s; # flight searches can take up to ~25 s
+  }
+
+  location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+  }
+
+  # Client-side routes (/manage, /admin, ...) all load index.html
+  location / {
+    try_files $uri /index.html;
+  }
+}

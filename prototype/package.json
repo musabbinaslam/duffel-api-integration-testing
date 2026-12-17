@@ -1,0 +1,13 @@
+{
+  "name": "travel-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Travel agency portal with Duffel flight booking",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test:api": "node test/api-flow.mjs",
+    "test:ui": "node test/ui-flow.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

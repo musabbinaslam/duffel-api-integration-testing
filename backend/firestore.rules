@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Phase 1: only the backend (Admin SDK, which skips these rules) reads and writes data.
+// Browsers get no direct access. Phase 3 opens read access per role.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

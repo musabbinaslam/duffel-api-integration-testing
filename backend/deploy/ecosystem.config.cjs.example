@@ -1,0 +1,16 @@
+// PM2 process file for a VPS. Copy to ecosystem.config.cjs (git-ignored) and adjust.
+// Build first: npm ci && npm run build   then: pm2 start backend/deploy/ecosystem.config.cjs
+module.exports = {
+  apps: [
+    {
+      name: 'parwaz-api',
+      cwd: __dirname + '/..',
+      script: 'dist/server.js',
+      instances: 1, // the file store is single-process; use Firestore before raising this
+      exec_mode: 'fork',
+      env: { NODE_ENV: 'production', PORT: 4000 },
+      max_memory_restart: '400M',
+      time: true,
+    },
+  ],
+};

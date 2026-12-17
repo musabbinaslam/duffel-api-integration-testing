@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# secrets and local data
+backend/firebase-service-account.json
+backend/data/
+backend/ecosystem.config.cjs
+firebase-debug.log
+firestore-debug.log
+.firebase/
+ui-debug.log
