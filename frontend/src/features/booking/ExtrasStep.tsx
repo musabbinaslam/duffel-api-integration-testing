@@ -137,8 +137,23 @@ function SeatSection({
   const [paxId, setPaxId] = useState(offer.passengers[0]?.id ?? '');
 
   if (maps.isPending) return <p className="muted">Loading the seat map…</p>;
+  // A failed request is not the same as an airline without seat maps: say so and let the customer try again.
+  if (maps.isError)
+    return (
+      <div className="stack" role="alert">
+        <p className="muted">
+          We could not load the seat map just now. You can try again, or carry on without a seat: the airline gives one
+          free at check-in.
+        </p>
+        <div>
+          <button type="button" className="btn" onClick={() => void maps.refetch()} disabled={maps.isFetching}>
+            {maps.isFetching ? 'Loading…' : 'Try again'}
+          </button>
+        </div>
+      </div>
+    );
   const list = (maps.data ?? []).filter((m) => m.cabins.length);
-  if (maps.isError || list.length === 0)
+  if (list.length === 0)
     return (
       <p className="muted">
         The airline does not offer seat selection online for this flight. Seats are given free at check-in.

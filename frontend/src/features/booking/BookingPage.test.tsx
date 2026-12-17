@@ -280,6 +280,51 @@ describe('booking page', () => {
     expect(screen.getByRole('link', { name: 'Search again' })).toHaveAttribute('href', '/');
   });
 
+  it('says when the seat map fails to load and loads it on retry', async () => {
+    const seatMap = {
+      segmentId: 'seg_1',
+      sliceId: 'sli_1',
+      cabins: [
+        {
+          cabinClass: 'economy',
+          deck: 0,
+          aisles: 1,
+          rows: [
+            [
+              [
+                {
+                  type: 'seat',
+                  designator: '12A',
+                  disclosures: [],
+                  options: [{ serviceId: 'ase_S12A', passengerId: 'pas_A', price: { amount: 0, currency: 'USD' } }],
+                },
+              ],
+            ],
+          ],
+        },
+      ],
+    };
+    mockApi(
+      baseRoutes({
+        'GET /flights/offers/off_1/seats': [
+          json(502, { error: { code: 'SUPPLIER_UNAVAILABLE', message: 'Try again' } }),
+          json(200, { seatMaps: [seatMap] }),
+        ],
+      }),
+    );
+    renderAt('/book/off_1');
+    await fillTravellers();
+
+    expect(await screen.findByText(/could not load the seat map/)).toBeInTheDocument();
+    expect(screen.queryByText(/does not offer seat selection/)).not.toBeInTheDocument();
+    // Seats are optional, so the customer can still carry on.
+    expect(screen.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('Seat map')).toBeInTheDocument();
+    expect(screen.queryByText(/could not load the seat map/)).not.toBeInTheDocument();
+  });
+
   it('does not offer bank transfer once a bag is added', async () => {
     mockApi(baseRoutes());
     renderAt('/book/off_1');
