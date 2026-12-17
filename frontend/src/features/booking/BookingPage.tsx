@@ -236,14 +236,14 @@ function BookingFlow({ offer }: { offer: Offer }) {
   };
 
   return (
-    <div className="stack">
-      <div className="row spread">
+    <>
+      <div className="row spread end">
         <h1>Book your flight</h1>
-        <Link to="/" className="muted">
+        <Link to="/" className="backlink">
           ← Back to results
         </Link>
       </div>
-      <ol className="steps" aria-label="Booking steps">
+      <ol className="steps glass" aria-label="Booking steps">
         {STEPS.map((s, i) => (
           <li
             key={s}
@@ -335,6 +335,6 @@ function BookingFlow({ offer }: { offer: Offer }) {
         </div>
         <PriceSummary offer={offer} seats={seatsEst} bags={bagsEst} quote={step === 3 ? (quote.data ?? null) : null} />
       </div>
-    </div>
+    </>
   );
 }

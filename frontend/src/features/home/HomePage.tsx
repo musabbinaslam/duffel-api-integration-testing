@@ -33,25 +33,33 @@ export function HomePage() {
   const testMode = settings.data?.duffelMode === 'test';
 
   return (
-    <div className="stack">
-      <div>
-        <h1>Book flights</h1>
-        <p className="muted">Live fares from the airlines, with fixed prices and instant e-tickets.</p>
+    <>
+      <div className="stack" style={{ gap: 12, marginTop: 20 }}>
+        <h1>Where to next?</h1>
+        <p className="soft" style={{ maxWidth: 560, fontSize: 19 }}>
+          Live fares from the airlines, with fixed prices and instant e-tickets.
+        </p>
       </div>
-      <StatusCard />
       <SearchForm busy={search.isPending} onSearch={(req) => search.mutate(req)} />
+      <StatusCard />
       {search.isError && <ErrorBox error={search.error} />}
       {results && (
-        <section className="stack" aria-label="Results">
-          <h2>
-            {results.offers.length} flight{results.offers.length === 1 ? '' : 's'} found
-          </h2>
-          {results.offers.slice(0, 50).map((o) => (
-            <OfferCard key={o.id} offer={o} testMode={testMode} />
-          ))}
-          {results.offers.length > 50 && <p className="muted">Showing the 50 cheapest.</p>}
+        <section className="stack results" aria-label="Results" style={{ marginTop: 12 }}>
+          <div className="row between end">
+            <h2>
+              {results.offers.length} flight{results.offers.length === 1 ? '' : 's'} found
+            </h2>
+            <span className="lbl">
+              {results.offers.length > 50 ? 'Showing the 50 cheapest · ' : ''}Prices include taxes
+            </span>
+          </div>
+          <div className="results-list" key={results.offers[0]?.id ?? 'none'}>
+            {results.offers.slice(0, 50).map((o) => (
+              <OfferCard key={o.id} offer={o} testMode={testMode} />
+            ))}
+          </div>
         </section>
       )}
-    </div>
+    </>
   );
 }
