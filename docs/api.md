@@ -8,6 +8,7 @@ Errors: `{ "error": { "code": "PRICE_CHANGED", "message": "...", "details": {...
 | Code                                 | Status | Meaning                                                         |
 | ------------------------------------ | ------ | --------------------------------------------------------------- |
 | VALIDATION_FAILED                    | 400    | Request is wrong; `details.issues` lists each field             |
+| BAD_REQUEST                          | 400    | Request is valid but not allowed, e.g. extras on a bank hold    |
 | UNAUTHORIZED                         | 401    | Admin key missing or wrong                                      |
 | NOT_FOUND                            | 404    |                                                                 |
 | OFFER_UNAVAILABLE                    | 409    | Fare gone or expired: search again                              |
@@ -32,6 +33,10 @@ Errors: `{ "error": { "code": "PRICE_CHANGED", "message": "...", "details": {...
 - `GET /flights/offers/:id/seats`: seat maps, each seat with `options: [{ serviceId, passengerId, price }]`
 
 ## Bookings
+
+`POST /bookings/quote` `{ offerId, services, paymentMethod }` → `quote: { fare, seats, bags, extras, total, seatNumbers,
+bagCount }`. Prices the booking with the same code `POST /bookings` uses, from fresh Duffel data. The booking page shows
+this total and sends it back as `expectedTotal`.
 
 `POST /bookings` with header `Idempotency-Key: <16-100 chars, new per booking attempt, reuse on retry>`:
 

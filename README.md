@@ -60,7 +60,8 @@ frontend/
 ## Status
 
 - Phase 0 (project setup) and Phase 1 (backend core): done.
-- Phase 2 (booking, manage and admin screens in React): the API is ready; the pages are placeholders.
+- Phase 2 (React screens): the booking flow is done (`/book/:offerId` → e-ticket at `/booking/:ref`). Manage booking,
+  admin and search improvements are still placeholders.
 - Phase 3: staff and customer sign-in (replaces the temporary `x-admin-key`). Phase 4: payment gateway.
 
 ## prototype/

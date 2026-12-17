@@ -7,6 +7,7 @@ import {
   createBookingSchema,
   idempotencyKeySchema,
   lookupSchema,
+  quoteSchema,
   ownerSchema,
   refSchema,
 } from './schema.js';
@@ -18,6 +19,8 @@ import {
   createBooking,
   findForCustomer,
   publicBooking,
+  publicQuote,
+  quoteBooking,
 } from './service.js';
 
 /**
@@ -27,6 +30,11 @@ import {
 export function bookingsRoutes(ctx: AppContext, bookingLimit?: RequestHandler) {
   const r = Router();
   const limited = bookingLimit ? [bookingLimit] : [];
+
+  r.post('/bookings/quote', async (req, res) => {
+    const input = parse(quoteSchema, req.body);
+    res.json({ quote: publicQuote(await quoteBooking(ctx, input)) });
+  });
 
   r.post('/bookings', ...limited, async (req, res) => {
     const key = parse(idempotencyKeySchema, req.get('idempotency-key'));

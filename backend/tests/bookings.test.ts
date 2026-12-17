@@ -157,6 +157,44 @@ describe('booking flow', () => {
   });
 });
 
+describe('booking quote', () => {
+  it('prices fare, seats and bags on the server, and booking at that total succeeds', async () => {
+    const { app } = buildTestApp(fake);
+    const services = [
+      { id: 'ase_BAG1', quantity: 1 },
+      { id: 'ase_SEAT12A', quantity: 1 },
+    ];
+    const q = await request(app)
+      .post('/api/bookings/quote')
+      .send({ offerId: 'off_TEST1', services, paymentMethod: 'card' })
+      .expect(200);
+    expect(q.body.quote).toEqual({
+      fare: { amount: 21000, currency: 'USD' },
+      seats: { amount: 1500, currency: 'USD' },
+      bags: { amount: 3000, currency: 'USD' },
+      extras: { amount: 4500, currency: 'USD' },
+      total: { amount: 25500, currency: 'USD' },
+      seatNumbers: ['12A'],
+      bagCount: 1,
+    });
+    expect(JSON.stringify(q.body)).not.toMatch(/supplier|markup/);
+    await request(app)
+      .post('/api/bookings')
+      .set('Idempotency-Key', key())
+      .send(body({ services, expectedTotal: q.body.quote.total }))
+      .expect(201);
+  });
+
+  it('refuses extras on a bank-transfer quote', async () => {
+    const { app } = buildTestApp(fake);
+    const res = await request(app)
+      .post('/api/bookings/quote')
+      .send({ offerId: 'off_TEST1', services: [{ id: 'ase_BAG1', quantity: 1 }], paymentMethod: 'bank' })
+      .expect(400);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+  });
+});
+
 describe('hold, bank transfer and admin', () => {
   it('holds for bank transfer, then admin marks it paid and tickets issue', async () => {
     const { app } = buildTestApp(fake);

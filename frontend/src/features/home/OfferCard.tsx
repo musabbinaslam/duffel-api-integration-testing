@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { AirlineLogo } from '../../components/ui/AirlineLogo';
 import { formatDate } from '../../lib/dates';
 import { formatDuration, formatMoney } from '../../lib/money';
@@ -37,6 +38,13 @@ export function OfferCard({ offer, testMode }: { offer: Offer; testMode: boolean
       <div className="price">
         <strong>{formatMoney(offer.price)}</strong>
         <div className="muted">total for all travellers</div>
+        <Link
+          className="btn primary select"
+          to={`/book/${offer.id}`}
+          aria-label={`Select ${offer.airline.name} ${formatMoney(offer.price)}`}
+        >
+          Select
+        </Link>
       </div>
     </article>
   );

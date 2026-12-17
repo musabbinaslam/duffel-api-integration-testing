@@ -16,7 +16,7 @@ import {
 } from '../flights/mappers.js';
 import { duffelCall, getOffer, getPricing, getSeatMaps } from '../flights/service.js';
 import { priceFare } from '../pricing/pricing.js';
-import type { CreateBookingInput } from './schema.js';
+import type { CreateBookingInput, QuoteInput } from './schema.js';
 
 const now = () => new Date().toISOString();
 const nameKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -57,14 +57,23 @@ export type PublicBooking = ReturnType<typeof publicBooking>;
 interface PricedServices {
   duffel: { id: string; quantity: number }[];
   total: Money;
+  seatsTotal: Money;
+  bagsTotal: Money;
   seats: string[];
   bags: number;
 }
 
 /** Check every requested extra against the offer and its seat map, and price it from Duffel's data, not the browser's. */
-async function priceServices(ctx: AppContext, offer: Offer, input: CreateBookingInput): Promise<PricedServices> {
+async function priceServices(ctx: AppContext, offer: Offer, input: QuoteInput): Promise<PricedServices> {
   const cur = offer.supplierTotal.currency;
-  const out: PricedServices = { duffel: [], total: money(0, cur), seats: [], bags: 0 };
+  const out: PricedServices = {
+    duffel: [],
+    total: money(0, cur),
+    seatsTotal: money(0, cur),
+    bagsTotal: money(0, cur),
+    seats: [],
+    bags: 0,
+  };
   if (!input.services.length) return out;
   const paxIds = new Set(offer.passengers.map((p) => p.id));
   const byId = new Map(offer.services.map((s) => [s.id, s]));
@@ -76,8 +85,12 @@ async function priceServices(ctx: AppContext, offer: Offer, input: CreateBooking
       if (req.quantity > svc.maxQuantity) throw badRequest(`At most ${svc.maxQuantity} of ${svc.type} ${svc.id}`);
       if (svc.passengerIds.some((p) => !paxIds.has(p)))
         throw badRequest(`Service ${svc.id} is not for these passengers`);
-      out.total = add(out.total, money(svc.cost.amount * req.quantity, svc.cost.currency));
-      if (svc.type === 'baggage') out.bags += req.quantity;
+      const cost = money(svc.cost.amount * req.quantity, svc.cost.currency);
+      out.total = add(out.total, cost);
+      if (svc.type === 'baggage') {
+        out.bags += req.quantity;
+        out.bagsTotal = add(out.bagsTotal, cost);
+      }
       out.duffel.push({ id: req.id, quantity: req.quantity });
       continue;
     }
@@ -94,6 +107,7 @@ async function priceServices(ctx: AppContext, offer: Offer, input: CreateBooking
     if (seatTaken.has(slot)) throw badRequest('Only one seat per passenger on each flight');
     seatTaken.add(slot);
     out.total = add(out.total, seat.cost);
+    out.seatsTotal = add(out.seatsTotal, seat.cost);
     out.seats.push(seat.designator);
     out.duffel.push({ id: req.id, quantity: 1 });
   }
@@ -123,6 +137,40 @@ async function freeRef(ctx: AppContext): Promise<string> {
 }
 
 /**
+ * Price a booking the way createBooking will: the fare with markup, plus seats and bags at cost, all read fresh from
+ * Duffel. The browser shows this total and sends it back as expectedTotal.
+ */
+export async function quoteBooking(ctx: AppContext, input: QuoteInput) {
+  const payments = await ctx.store.settings.get<PaymentSettings>('payments', DEFAULT_PAYMENTS);
+  if (!payments.methods[input.paymentMethod])
+    throw badRequest(`Payment by ${input.paymentMethod} is not available right now`);
+
+  const [offer, pricing] = await Promise.all([getOffer(ctx, input.offerId), getPricing(ctx)]);
+
+  const hold = input.paymentMethod === 'bank';
+  if (hold && !offer.holdAllowed)
+    throw conflict('HOLD_NOT_AVAILABLE', 'This fare must be paid now. Choose card, JazzCash or Easypaisa.');
+  if (hold && input.services.length)
+    throw badRequest('Seats and bags cannot be added to a held booking. Add them after paying, or pay now.');
+
+  const fare = priceFare(offer, pricing);
+  const extras = await priceServices(ctx, offer, input);
+  const total = add(fare.customer, extras.total);
+  return { offer, pricing, fare, extras, total };
+}
+
+/** What the browser may see of a quote: customer prices only. */
+export const publicQuote = ({ fare, extras, total }: Awaited<ReturnType<typeof quoteBooking>>) => ({
+  fare: fare.customer,
+  seats: extras.seatsTotal,
+  bags: extras.bagsTotal,
+  extras: extras.total,
+  total,
+  seatNumbers: extras.seats,
+  bagCount: extras.bags,
+});
+
+/**
  * Book a flight. The browser sends what it showed the customer (expectedTotal); the server re-prices everything from Duffel
  * and stops with PRICE_CHANGED if the two differ. Safe to retry with the same Idempotency-Key: it never books twice.
  */
@@ -149,11 +197,7 @@ export async function createBooking(
 
   let orderId: string | null = null;
   try {
-    const payments = await ctx.store.settings.get<PaymentSettings>('payments', DEFAULT_PAYMENTS);
-    if (!payments.methods[input.paymentMethod])
-      throw badRequest(`Payment by ${input.paymentMethod} is not available right now`);
-
-    const [offer, pricing] = await Promise.all([getOffer(ctx, input.offerId), getPricing(ctx)]);
+    const { offer, pricing, fare, extras, total } = await quoteBooking(ctx, input);
 
     const offerPax = new Set(offer.passengers.map((p) => p.id));
     const givenPax = new Set(input.passengers.map((p) => p.id));
@@ -163,14 +207,6 @@ export async function createBooking(
       throw badRequest('This airline needs passport details for every passenger');
 
     const hold = input.paymentMethod === 'bank';
-    if (hold && !offer.holdAllowed)
-      throw conflict('HOLD_NOT_AVAILABLE', 'This fare must be paid now. Choose card, JazzCash or Easypaisa.');
-    if (hold && input.services.length)
-      throw badRequest('Seats and bags cannot be added to a held booking. Add them after paying, or pay now.');
-
-    const fare = priceFare(offer, pricing);
-    const extras = await priceServices(ctx, offer, input);
-    const total = add(fare.customer, extras.total);
     if (input.expectedTotal.currency !== total.currency || input.expectedTotal.amount !== total.amount)
       throw conflict('PRICE_CHANGED', 'The price has changed. Please check the new total.', { total });
 

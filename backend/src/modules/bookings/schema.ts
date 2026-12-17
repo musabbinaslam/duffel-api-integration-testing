@@ -51,6 +51,9 @@ export const createBookingSchema = z.object({
 });
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 
+export const quoteSchema = createBookingSchema.pick({ offerId: true, services: true, paymentMethod: true });
+export type QuoteInput = z.infer<typeof quoteSchema>;
+
 export const idempotencyKeySchema = z
   .string({ error: 'The Idempotency-Key header is required' })
   .regex(/^[A-Za-z0-9_-]{16,100}$/, 'Idempotency-Key must be 16 to 100 letters, digits, - or _');
