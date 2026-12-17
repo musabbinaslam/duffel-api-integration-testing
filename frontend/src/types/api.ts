@@ -191,3 +191,13 @@ export interface PublicSettings {
   paymentMethods: Record<PaymentMethod, boolean>;
   duffelMode: 'test' | 'live';
 }
+
+/** A new flight the airline offers in place of one leg of a booking. The price is what the airline charges. */
+export interface ChangeOption {
+  id: string;
+  /** Extra to pay for the change, fees included. Zero or less means nothing more to pay. */
+  price: Money;
+  penalty: Money | null;
+  expiresAt: string | null;
+  legs: Leg[];
+}

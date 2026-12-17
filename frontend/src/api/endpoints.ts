@@ -1,7 +1,9 @@
 import type {
   Booking,
+  ChangeOption,
   CreateBookingRequest,
   Health,
+  Money,
   Offer,
   Place,
   PublicSettings,
@@ -35,3 +37,25 @@ export const lookupBooking = (ref: string, lastName: string) =>
   api<{ booking: Booking }>(
     `/bookings/lookup?ref=${encodeURIComponent(ref)}&lastName=${encodeURIComponent(lastName)}`,
   ).then((r) => r.booking);
+/** Ask the airline what it would refund. The booking comes back with `cancellation.refund` set. */
+export const quoteCancel = (ref: string, lastName: string) =>
+  api<{ booking: Booking }>(`/bookings/${encodeURIComponent(ref)}/cancel-quote`, {
+    method: 'POST',
+    json: { lastName },
+  }).then((r) => r.booking);
+export const confirmCancel = (ref: string, lastName: string) =>
+  api<{ booking: Booking }>(`/bookings/${encodeURIComponent(ref)}/cancel`, {
+    method: 'POST',
+    json: { lastName },
+  }).then((r) => r.booking);
+/** New flights for one leg on another date, cheapest first. */
+export const quoteChange = (ref: string, lastName: string, sliceId: string, date: string) =>
+  api<{ options: ChangeOption[] }>(`/bookings/${encodeURIComponent(ref)}/change-quote`, {
+    method: 'POST',
+    json: { lastName, sliceId, date },
+  }).then((r) => r.options);
+export const confirmChange = (ref: string, lastName: string, changeOfferId: string, expectedChangeTotal: Money) =>
+  api<{ booking: Booking }>(`/bookings/${encodeURIComponent(ref)}/change`, {
+    method: 'POST',
+    json: { lastName, changeOfferId, expectedChangeTotal },
+  }).then((r) => r.booking);
